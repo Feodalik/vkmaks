@@ -36,7 +36,7 @@ except ImportError:
     sys.exit(1)
 
 APP_NAME = "Maksimka"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.2"
 APP_MARKER = "VK_BOARD_POSTER_APP"
 
 IS_FROZEN = getattr(sys, "frozen", False)
@@ -215,8 +215,39 @@ def card(parent):
 
 
 def attach_paste_menu(widget):
-    """Правая кнопка мыши в полях ввода: Копировать / Вырезать / Вставить / Выделить всё."""
+    """Правая кнопка мыши и Ctrl+V/C/X/A во всех полях ввода."""
     menu = tk.Menu(widget, tearoff=0, font=(FONT, 9))
+
+    def has_selection():
+        try:
+            widget.index("sel.first")
+            return True
+        except tk.TclError:
+            return False
+
+    def do_copy():
+        if has_selection():
+            widget.event_generate("<<Copy>>")
+
+    def do_cut():
+        if has_selection():
+            widget.event_generate("<<Cut>>")
+
+    def do_paste(event=None):
+        widget.focus_set()
+        try:
+            data = widget.clipboard_get()
+        except tk.TclError:
+            return "break"
+        if not data:
+            return "break"
+        try:
+            widget.delete("sel.first", "sel.last")
+        except tk.TclError:
+            pass
+        widget.insert("insert", data)
+        widget.icursor("insert")
+        return "break"
 
     def select_all(event=None):
         widget.focus_set()
@@ -224,9 +255,9 @@ def attach_paste_menu(widget):
         widget.icursor("end")
         return "break"
 
-    menu.add_command(label="Копировать", command=lambda: widget.event_generate("<<Copy>>"))
-    menu.add_command(label="Вырезать", command=lambda: widget.event_generate("<<Cut>>"))
-    menu.add_command(label="Вставить", command=lambda: widget.event_generate("<<Paste>>"))
+    menu.add_command(label="Копировать", command=do_copy)
+    menu.add_command(label="Вырезать", command=do_cut)
+    menu.add_command(label="Вставить", command=do_paste)
     menu.add_separator()
     menu.add_command(label="Выделить всё", command=select_all)
 
@@ -238,6 +269,11 @@ def attach_paste_menu(widget):
         return "break"
 
     widget.bind("<Button-3>", popup)
+    widget.bind("<Control-v>", do_paste)
+    widget.bind("<Control-V>", do_paste)
+    widget.bind("<Control-Insert>", do_paste)
+    widget.bind("<Control-c>", do_copy)
+    widget.bind("<Control-x>", do_cut)
     widget.bind("<Control-a>", select_all)
     widget.bind("<Control-A>", select_all)
     return widget
@@ -447,9 +483,12 @@ def download_and_install_update(info):
         new_path = SCRIPT_PATH + ".new"
         with open(new_path, "wb") as f:
             f.write(content)
-        ps = ("Start-Sleep -Seconds 2; "
-              f"Move-Item -Force -LiteralPath '{new_path}' -Destination '{SCRIPT_PATH}'; "
-              f"Start-Process -FilePath '{SCRIPT_PATH}'")
+        ps = (f"Start-Sleep -Seconds 2; "
+              f"$ok=$false; "
+              f"for($i=0;$i -lt 15;$i++){{ try{{ Move-Item -Force -LiteralPath '{new_path}' "
+              f"-Destination '{SCRIPT_PATH}' -ErrorAction Stop; $ok=$true; break }} "
+              f"catch{{ Start-Sleep -Seconds 1 }} }}; "
+              f"if($ok){{ Start-Process -FilePath '{SCRIPT_PATH}' }}")
         subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                          cwd=SCRIPT_DIR,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
