@@ -36,7 +36,7 @@ except ImportError:
     sys.exit(1)
 
 APP_NAME = "Maksimka"
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.4.0"
 APP_MARKER = "VK_BOARD_POSTER_APP"
 
 IS_FROZEN = getattr(sys, "frozen", False)
@@ -442,7 +442,7 @@ def download_and_install_update(info):
         content = r.content
         if content[:2] != b"MZ":
             raise RuntimeError("Скачанный файл не является exe-приложением — обновление отменено")
-        if len(content) < 1_000_000:
+        if len(content) < 100_000:
             raise RuntimeError("Файл обновления скачался не полностью — обновление отменено, старая версия не тронута")
         new_path = SCRIPT_PATH + ".new"
         with open(new_path, "wb") as f:
